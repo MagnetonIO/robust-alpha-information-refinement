@@ -1,0 +1,35 @@
+import MarketAlpha
+
+#print axioms MarketAlpha.zero_level
+#print axioms MarketAlpha.levels_antitone
+#print axioms MarketAlpha.levels_hull
+#print axioms MarketAlpha.opposite_means
+#print axioms MarketAlpha.supporting_minimizer
+#print axioms MarketAlpha.net_upper
+#print axioms MarketAlpha.unit_witness
+#print axioms MarketAlpha.convex_value
+#print axioms MarketAlpha.robust_value
+#print axioms MarketAlpha.positive_iff
+#print axioms MarketAlpha.refines_of_factor
+#print axioms MarketAlpha.own_mean
+#print axioms MarketAlpha.same_scenarios
+#print axioms MarketAlpha.scenarios_shrink
+#print axioms MarketAlpha.guarantees_mono
+#print axioms MarketAlpha.global_iff_local
+#print axioms MarketAlpha.history_obstruction
+#print axioms MarketAlpha.local_value_mono
+#print axioms MarketAlpha.global_value
+#print axioms MarketAlpha.real_net
+#print axioms MarketAlpha.signed_policy
+#print axioms MarketAlpha.sign_flip
+#print axioms MarketAlpha.signed_value
+#print axioms MarketAlpha.sign_test
+#print axioms MarketAlpha.refinement_iff
+#print axioms MarketAlpha.diagram_iff
+#print axioms MarketAlpha.worst_error
+#print axioms MarketAlpha.expanded_levels
+#print axioms MarketAlpha.expanded_value
+#print axioms MarketAlpha.menu_iff
+#print axioms MarketAlpha.example_coarse
+#print axioms MarketAlpha.example_fine
+#print axioms MarketAlpha.example_with_error
