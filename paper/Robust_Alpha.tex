@@ -1,0 +1,562 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1.12in,top=1.04in,bottom=1.04in,headheight=15pt,headsep=18pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,microtype}
+\usepackage{tikz,fancyhdr}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{183F5A}
+\definecolor{teal}{HTML}{007869}
+\definecolor{rust}{HTML}{984721}
+\usepackage[colorlinks=true,linkcolor=ink,urlcolor=ink,citecolor=ink,
+  pdftitle={Robust Alpha under Information Refinement},pdfauthor={Matthew Long},
+  pdfsubject={Market signals, robust portfolio selection and formal verification}]{hyperref}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\scshape Matthew Long}
+\fancyhead[R]{\small\itshape Robust Alpha under Information Refinement}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Om}{\Omega}
+\newcommand{\Info}{\mathsf{I}(\Om)}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\nr}[1]{\lVert #1\rVert}
+\newcommand{\clco}{\overline{\operatorname{conv}}\,}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\lev}{\mathcal L}
+\newcommand{\guar}{\mathcal G}
+\newcommand{\pow}{\mathcal P}
+\newcommand{\Nat}{\operatorname{Nat}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{\small\nolinkurl{doi.org/#1}}}
+\newcommand{\bp}{\,\mathrm{bp}}
+\setlength{\parindent}{1.3em}
+\setlength{\parskip}{1.5pt}
+\setlength{\abovecaptionskip}{6pt}
+\setlength{\belowcaptionskip}{1pt}
+\raggedbottom
+\title{Robust Alpha under Information Refinement}
+\author{Matthew Long}
+\date{December 23, 2026}
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+{\LARGE\bfseries Robust Alpha under Information Refinement\par}
+\vspace{6pt}
+{\large A categorical model of market signals formalized in Lean 4\par}
+\vspace{16pt}
+{\large\bfseries Matthew Long\par}
+\vspace{4pt}
+The YonedaAI Collaboration, YonedaAI Research Collective\\
+Chicago, Illinois, USA\\
+\href{mailto:matthew@yonedalabs.ai}{\texttt{matthew@yonedalabs.ai}}\\
+\url{https://yonedalabs.ai}\par
+\vspace{8pt}
+{\small December 23, 2026}
+\end{center}
+\begin{abstract}
+Which distinctions between economic states must a trading signal preserve? We
+study this question when a portfolio must meet an expected excess-return
+threshold under every model consistent with the observed signal. For unit-ball
+portfolios in a real Hilbert space, the optimal threshold equals the distance
+from zero to the closed convex hull of candidate means, less proportional
+costs, floored at zero. We show that a family of one-asset problems with only
+two possible means completely characterizes deterministic information
+refinement. The characterization extends to natural transformations between
+diagrams of signals. With a limit of $k$ messages, feasibility reduces to
+covering the original information cells with $k$ portfolios. We formalize
+these results in Lean~4 and derive an exact adjustment for norm-bounded
+errors in the means. All bounds concern conditional expectations under
+specified scenarios. Their empirical validity depends on how those scenarios
+are constructed.
+\end{abstract}
+
+\noindent{\small\textbf{Keywords}\quad robust portfolio choice, information refinement, price discovery,
+category theory, Lean 4}
+
+\section{What does a market signal identify?}
+Suppose two economic regimes produce exactly the same recorded prices. In one,
+the expected excess return over the next holding period is $+12$ basis points.
+In the other it is $-12$. A rule using the recorded prices must choose the same
+position in both regimes. A pretrade observation that distinguishes them can
+change the feasible decision. Adding another statistic computed from the same
+prices cannot distinguish them.
+
+This example raises two questions. How much expected excess return can a
+given signal support after costs? And how can we tell whether changing the
+signal preserves \emph{every} decision that was previously feasible? The first
+question leads to a projection problem. The second leads to a comparison of
+partitions, which we resolve using one-asset trading tests.
+
+Throughout, \emph{alpha} means excess return relative to a benchmark specified
+before the decision. No factor model is implicit. A positive robust value
+bounds the expected excess return across the modeled states. A realized
+trade can still lose money.
+
+\newpage
+\section{A portfolio for one information cell}
+Fix a horizon and a real Hilbert space $E$. In $E=\R^n$, a vector $w$ records
+signed asset exposures, and $\mu$ records their candidate mean excess returns.
+We allow $\nr{w}\leq 1$, including $w=0$. The cost rate $c\geq0$ applies to
+the norm of the position opened from zero. For a nonempty scenario set
+$S\subseteq E$, define the net mean and its attainable lower bounds by
+\begin{align}
+ r_c(w,\mu)&=\ip{w}{\mu}-c\nr{w}, \label{eq:net}\\
+ \lev_c(S)&=\{a\in\R:\exists w,\ \nr w\leq 1,\ 
+                  \forall\mu\in S,\ a\leq r_c(w,\mu)\}. \label{eq:levels}
+\end{align}
+This formulation permits unbounded scenario sets. Some directions can have
+arbitrarily negative means, yet the zero portfolio always attains zero.
+
+\begin{lemma}[Indistinguishable opposing means]\label{th:opp}
+If $m,-m\in S$, then $\max\lev_c(S)=0$.
+\end{lemma}
+\begin{proof}
+For any $w$, the smaller of the two net means is
+$-|\ip{w}{m}|-c\nr w\leq0$. Abstention attains this upper bound on the
+best guarantee.
+\end{proof}
+
+\begin{theorem}[Exact robust value]\label{th:projection}
+Put $K=\clco S$, $d=\dist(0,K)$ and $[t]_+=\max\{0,t\}$. Then
+\begin{equation}\label{eq:value}
+ A_c(S):=\max\lev_c(S)=[d-c]_+.
+\end{equation}
+If $v$ is the point of $K$ nearest zero, an optimizer is $w^*=v/\nr v$
+when $d>c$ and $w^*=0$ when $d\leq c$.
+\end{theorem}
+\begin{proof}
+Fix $w$ and $a$. The means satisfying $a\leq r_c(w,\mu)$ form a closed
+convex half-space, possibly empty or all of $E$. It contains $S$ exactly
+when it contains $K$. Thus $\lev_c(S)=\lev_c(K)$.
+
+The Hilbert projection theorem gives $v\in K$ with $\nr v=d$. Its
+variational inequality at the origin yields
+\begin{equation}\label{eq:support}
+ \ip{-v}{\mu-v}\leq0,\qquad
+ \ip{v}{\mu}\geq \nr v^2\qquad(\mu\in K).
+\end{equation}
+Any attainable level $a$ has a witness $w$ satisfying
+\[
+ a\leq r_c(w,v)\leq\nr w(d-c)\leq[d-c]_+
+\]
+by Cauchy--Schwarz and $0\leq\nr w\leq1$. If $d\leq c$, the zero
+position attains this bound. If $d>c$, divide \eqref{eq:support} by $d$
+to see that the unit vector $w^*=v/d$ attains at least $d-c$ throughout
+$K$. This proves attainment in both cases.
+\end{proof}
+
+The criterion $d>c$ is exact. Two distant means may cancel in a convex
+combination even when neither mean is near zero. Taking the hull accounts
+for every such cancellation. The projection argument uses standard convex
+geometry \cite{boyd}. Its role here is to turn each information cell into a
+decision problem with an explicit solution.
+
+\newpage
+\section{From a signal to a single implementable policy}
+Let $\Om$ be a nonempty set of economic states and $\mu:\Om\to E$ a
+candidate mean map. A deterministic signal $p:\Om\to Y$ induces a partition
+$P$ by $x\sim_P y$ if $p(x)=p(y)$. The state describes a candidate model
+at the decision date. It may include latent features unavailable to the
+trader. Write
+\begin{equation}\label{eq:cell}
+ S_P(x)=\{\mu(y):y\sim_P x\}.
+\end{equation}
+A policy $\pi:\Om\to E$ is $P$-admissible if $\nr{\pi(x)}\leq1$ for all
+$x$ and $\pi(x)=\pi(y)$ whenever $x\sim_P y$. Its lower bound must hold
+simultaneously in every state. Define
+\begin{equation}\label{eq:guarantees}
+ \guar_{\mu,c}(P)=
+ \{a:\exists\,P\text{-admissible }\pi,\ \forall x\in\Om,\
+       a\leq r_c(\pi(x),\mu(x))\}.
+\end{equation}
+
+\begin{theorem}[Local and global guarantees]\label{th:global}
+A level $a$ belongs to $\guar_{\mu,c}(P)$ exactly when
+$a\in\lev_c(S_P(x))$ for all $x$. In particular,
+\begin{equation}\label{eq:global}
+ V_{\mu,c}(P):=\max\guar_{\mu,c}(P)
+       =\inf_{x\in\Om} A_c(S_P(x)).
+\end{equation}
+\end{theorem}
+\begin{proof}
+A policy witnessing \eqref{eq:guarantees} has one position on each cell.
+That position covers every mean in \eqref{eq:cell}. Conversely, for each
+distinct scenario set $S_P(x)$, choose one portfolio attaining the common
+level $a$. Assign it to all states with that scenario set. States in the
+same cell have identical scenario sets, so this policy uses only $P$.
+
+The local maxima exist by \cref{th:projection} and are bounded below by
+zero. Their infimum is attainable in each cell since every smaller level is
+attainable with the same portfolio. The first assertion gives a global
+witness. Every global guarantee is bounded above by each local maximum.
+\end{proof}
+
+For infinitely many cells the infimum need not occur at any state. A signal
+could identify every state $n\geq1$ with mean $c+1/n$ in one asset. Each
+local optimum is positive, yet the uniform value is zero. The proof uses
+ordinary choice on sets. A requirement that policies be measurable or
+computable would need further hypotheses.
+
+\subsection{The precise limitation of a backtest}
+Let $P$ record all price histories available to a backtest. If $x\sim_P y$
+and $\mu(y)=-\mu(x)$, then Lemma~\ref{th:opp} and \cref{th:global} give $V_{\mu,c}(P)=0$.
+The result is conditional on admitting such a pair. Data can still reject
+models or support useful forecasts under restrictions on future regimes.
+This identification issue persists even with a prespecified strategy and is
+distinct from selection bias across many backtests \cite{bailey}.
+
+For instance, augmenting history $H$ by a statistic $f(H)$ produces the
+same partition as $H$. Adding a separately observed order imbalance $Z$
+can split a history cell. Whether the split helps depends on the means
+that remain compatible with each value of $(H,Z)$. The observation must
+be available before the trade. A regime label assigned with hindsight
+changes the information available to the policy.
+
+\newpage
+\section{A categorical test for information refinement}
+Write $P\preceq Q$ when $x\sim_Q y$ implies $x\sim_P y$. This makes
+partitions into a thin category $\Info$ with an arrow from coarse to fine.
+For signals satisfying $p=g\circ q$, the induced partitions obey
+$P\preceq Q$. Since $S_Q(x)\subseteq S_P(x)$, all local values weakly
+increase. Every $P$-admissible policy remains $Q$-admissible, giving a
+functor to the power set ordered by inclusion,
+\[
+ \guar_{\mu,c}:\Info\longrightarrow (\pow(\R),\subseteq),
+ \qquad P\longmapsto\guar_{\mu,c}(P).
+\]
+Can the existence of the original arrow be recovered from trading problems
+alone? Fix $m>c\geq0$. For each Boolean function $b:\Om\to\{0,1\}$ use
+the scalar mean $\mu_b(x)=m(2b(x)-1)$ and abbreviate
+$\guar_b=\guar_{\mu_b,c}$.
+
+\begin{theorem}[One-asset comparison]\label{th:refine}
+For any two partitions of $\Om$,
+\begin{equation}\label{eq:compare}
+ P\preceq Q\quad\Longleftrightarrow\quad
+ \guar_b(P)\subseteq\guar_b(Q)\quad\text{for every }b:\Om\to\{0,1\}.
+\end{equation}
+\end{theorem}
+\begin{proof}
+The forward implication is policy reuse. For the converse, observe that
+$m-c$ is attainable exactly when $b$ is constant on each cell. In that
+case the policy $2b-1$ earns $m-c$ everywhere, and $|w|\leq1$ precludes
+more. A cell mixing the two labels has value zero by Lemma~\ref{th:opp}.
+
+Now take any $x\sim_Q y$ and use $b=\mathbf 1_{[x]_P}$, the indicator
+of the $P$-cell of $x$. This test attains $m-c$ under $P$, hence under
+$Q$ by assumption. Thus $b(y)=b(x)=1$, so $x\sim_P y$.
+\end{proof}
+
+\begin{theorem}[Comparison of signal diagrams]\label{th:diagram}
+For any category $J$ and functors $F,G:J\to\Info$,
+\begin{equation}\label{eq:nat}
+ \Nat(F,G)\ne\varnothing\quad\Longleftrightarrow\quad
+ \forall b,\ \Nat(\guar_b\circ F,\guar_b\circ G)\ne\varnothing.
+\end{equation}
+\end{theorem}
+\begin{proof}
+Apply $\guar_b$ to each component of a natural transformation $F\Rightarrow G$.
+Conversely, at each object $j$, the given inclusions imply $F(j)\preceq G(j)$
+by \cref{th:refine}. These arrows form a natural transformation because
+parallel arrows in a thin category are equal.
+\end{proof}
+
+For a map $u:j\to k$ of the index category, the naturality condition and
+its image under each test can be read from the two squares below.
+\begin{center}
+\begin{tikzpicture}[font=\small,>=Latex,baseline=(current bounding box.center)]
+\node (a) at (0,0) {$F(j)$}; \node (b) at (3,0) {$F(k)$};
+\node (c) at (0,-1.3) {$G(j)$}; \node (d) at (3,-1.3) {$G(k)$};
+\draw[->] (a) -- node[above] {$F(u)$} (b);
+\draw[->] (c) -- node[below] {$G(u)$} (d);
+\draw[->,teal] (a) -- node[left] {$\eta_j$} (c);
+\draw[->,teal] (b) -- node[right] {$\eta_k$} (d);
+\draw[->,ink,thick] (4.2,-.65)--node[above]{$\guar_b$}(5.6,-.65);
+\node (e) at (7,0) {$\guar_b(F(j))$}; \node (f) at (10.9,0) {$\guar_b(F(k))$};
+\node (g) at (7,-1.3) {$\guar_b(G(j))$}; \node (h) at (10.9,-1.3) {$\guar_b(G(k))$};
+\draw[->] (e)--node[above]{$\subseteq$}(f);
+\draw[->] (g)--node[below]{$\subseteq$}(h);
+\draw[->,teal] (e)--(g);
+\draw[->,teal] (f)--(h);
+\end{tikzpicture}
+\end{center}
+In the 2-category of categories, functors and natural transformations,
+\eqref{eq:nat} detects the existence of a 2-cell \cite{riehl}. For a time
+index, the diagrams may record successively finer observations. This is a
+pointwise comparison. The result imposes no self-financing condition across
+dates. It uses all hypothetical sign assignments, an important distinction
+when the available assets span only a few of them.
+
+\newpage
+\section{How many signal messages are necessary?}
+Suppose an observer sees $P$ but can send the portfolio manager only one
+of $k$ messages. Let $I=\{1,\ldots,k\}$ with $k\geq1$. A rule
+$q:\Om\to I$ uses only $P$ when it is constant on each $P$-cell.
+Denote its induced partition by $P_q$. For a target $a$, define
+\[
+ C_a(w)=\{x\in\Om:\ \forall y\sim_P x,\ r_c(w,\mu(y))\geq a\}.
+\]
+A cell is either wholly covered by $w$ or wholly excluded.
+
+\begin{theorem}[Portfolio cover]\label{th:menu}
+There exists a rule $q$ with $P_q\preceq P$ and $a\in\guar_{\mu,c}(P_q)$
+if and only if there are portfolios $w_i$ with $\nr{w_i}\leq1$ such that
+\begin{equation}\label{eq:cover}
+ \Om=\bigcup_{i\in I}C_a(w_i).
+\end{equation}
+\end{theorem}
+\begin{proof}
+A policy using $q$ gives one position for each used message. Assign zero
+to unused messages. Every $P$-cell is covered by the position for its
+message. Conversely, select one covering index per cell and send that
+index. Choosing $w_i$ on receipt of $i$ gives an admissible policy meeting
+the threshold. The same argument works for arbitrary message sets by choice.
+\end{proof}
+
+\subsection{Three means and two messages}
+Take three fully observed states with means at the vertices of an equilateral
+triangle of circumradius $r$ centered at zero in $\R^2$. With one message
+the hull contains zero. With two messages, some pair must share a portfolio.
+Their segment has distance $r/2$ from the origin. Separating the third
+vertex achieves that upper bound before costs. With three messages, each
+mean can be traded in its own direction.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm, font=\small, line join=round, line cap=round]
+\foreach \k/\titletext/\v in {0/{One message}/{0},1/{Two messages}/{[r/2-c]_+},2/{Three messages}/{[r-c]_+}}{
+\begin{scope}[shift={(\k*4.85,0)}]
+\coordinate (A) at (0,1.25);
+\coordinate (B) at (-1.083,-.625);
+\coordinate (C) at (1.083,-.625);
+\node[font=\small\bfseries] at (0,1.76) {\titletext};
+\draw[gray!50,densely dashed] (0,0) circle (1.25);
+\draw[gray!48] (A)--(B)--(C)--cycle;
+\ifnum\k=0
+  \filldraw[draw=ink,fill=ink!13,thick] (A)--(B)--(C)--cycle;
+\fi
+\ifnum\k=1
+  \draw[ultra thick,teal] (B)--(C);
+  \draw[ink,thick,-{Latex[length=1.6mm]}] (0,0)--(0,-.61)
+    node[midway,right,fill=white,inner sep=1pt] {\footnotesize$r/2$};
+\fi
+\ifnum\k=2
+  \foreach \z in {A,B,C}{\draw[ink!80,thick,-{Latex[length=1.6mm]},shorten >=3pt] (0,0)--(\z);}
+  \node[right] at (0,.65) {$r$};
+\fi
+\fill (0,0) circle (1.7pt) node[above left,inner sep=2pt] {\scriptsize$0$};
+\fill[ink] (A) circle (2.7pt);
+\ifnum\k=0 \fill[ink] (B) circle (2.7pt) (C) circle (2.7pt);\else
+  \fill[teal] (B) circle (2.7pt);
+  \ifnum\k=1 \fill[teal] (C) circle (2.7pt);\else \fill[rust] (C) circle (2.7pt);\fi
+\fi
+\node at (0,-1.67) {$\v$};
+\end{scope}}
+\end{tikzpicture}
+\caption{The largest uniform expected excess return for each message budget.
+Vertices with the same color share a position. The middle panel shows the
+closest point of the pooled pair.}\label{fig:triangle}
+\end{figure}
+
+With $r=12\bp$ and $c=3\bp$, the optimal values are $0$, $3$ and $9\bp$.
+A second message buys less than a third. Thus even this symmetric model
+need not exhibit diminishing marginal value per additional message.
+
+\newpage
+\section{Execution costs and uncertainty in the means}
+A signal can identify the sign of an estimated mean while leaving its
+magnitude uncertain. For $\varepsilon\geq0$, allow every nominal mean
+$\mu\in S$ to move by any $e\in E$ with $\nr e\leq\varepsilon$. Write
+$S^\varepsilon=S+\varepsilon B$, where $B$ is the closed unit ball.
+
+\begin{theorem}[Exact error adjustment]\label{th:errors}
+For every nonempty $S$ and $c,\varepsilon\geq0$,
+\begin{align}
+ \lev_c(S^\varepsilon)&=\lev_{c+\varepsilon}(S),\label{eq:expansion}\\
+ A_c(S^\varepsilon)&=
+  \big[\dist(0,\clco S)-c-\varepsilon\big]_+.\label{eq:errval}
+\end{align}
+\end{theorem}
+\begin{proof}
+For fixed $w$, Cauchy--Schwarz gives $\ip{w}{e}\geq-\varepsilon\nr w$.
+When $w\ne0$, equality holds for $e=-\varepsilon w/\nr w$. When $w=0$,
+take $e=0$. For every nominal mean the worst perturbed net mean is thus
+\[
+ \min_{\nr e\leq\varepsilon}r_c(w,\mu+e)
+ =\ip{w}{\mu}-(c+\varepsilon)\nr w.
+\]
+The same position witnesses the same lower bounds on either side of
+\eqref{eq:expansion}. Apply \cref{th:projection} to obtain \eqref{eq:errval}.
+\end{proof}
+
+\subsection{A two-state calculation}
+Return to the opening example. Let the cost be $3\bp$ per unit of absolute
+exposure. A sign observation made before the decision lets the policy go
+long one unit in the positive regime and short one in the negative regime.
+For an error radius of $4\bp$, the nominal positive mean becomes the interval
+$[8,16]$, and the negative one becomes $[-16,-8]$, in basis points.
+
+\begin{table}[ht]
+\centering\small
+\caption{Hypothetical single-period means and optimal uniform net levels.
+All numbers are in basis points. The vertical bar separates signal cells.}
+\label{tab:bp}
+\vspace{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+Observation & Nominal means by cell & Error radius & Net level\\
+\midrule
+Same history & $\{-12,+12\}$ & $0$ & $0$\\
+Observed sign & $\{-12\}\mid\{+12\}$ & $0$ & $9$\\
+Observed sign & $\{-12\}\mid\{+12\}$ & $4$ & $5$\\
+Observed sign & $\{-12\}\mid\{+12\}$ & $9$ & $0$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+In the last row, the worst gross mean exactly covers execution costs.
+If instead the sign observation can be wrong in either direction and both
+nominal regimes remain possible after either report, each cell again has
+value zero. An error bound on magnitude and a bound on classification
+accuracy encode different information. Exploiting a probabilistic error
+rate would require an explicit model of the conditional probabilities.
+
+If the admissible errors occupy only part of the ball, \eqref{eq:errval}
+remains a lower bound. For example, an error known to be orthogonal to the
+chosen position leaves its expected return unchanged. Charging the full
+radius in that direction would overstate the loss.
+
+\newpage
+\section{Economic interpretation and limits}
+\subsection{Choosing what to observe}
+Suppose each signal $q$ in a nonempty menu $\mathcal Q$ costs a fixed
+$\kappa(q)\geq0$ per period in the same return units as the objective.
+In each cell admit every error vector of norm at most $\varepsilon_q$.
+Choosing the signal before the state is known gives the robust design problem
+\begin{equation}\label{eq:design}
+ \sup_{q\in\mathcal Q}
+ \left\{\inf_{x\in\Om}
+ \big[\dist(0,\clco S_{P_q}(x))-c-\varepsilon_q\big]_+
+       -\kappa(q)\right\}.
+\end{equation}
+This follows by applying \cref{th:errors} in each cell and using the policy
+construction of \cref{th:global}. The fixed fee sits outside the positive
+part because acquiring the signal costs money even when the policy
+abstains. A finite menu has an optimizer. If acquiring no signal and staying
+flat is an option, the decision maker can secure at least zero.
+
+For the third row of \cref{tab:bp}, a sign signal priced at $6\bp$ would
+lower the net bound to $-1\bp$ compared with zero for the free coarse
+signal. At $2\bp$ the same observation would yield a net bound of $3\bp$.
+This comparison assigns no prior probabilities to the regimes. A prior-weighted
+average of the local optima would answer a different question and
+can be strictly larger than the uniform bound.
+
+\subsection{Relation to prior work}
+Blackwell's comparison of experiments \cite{blackwell} relates statistical
+information to decision problems. Our comparison restricts observations to
+deterministic partitions and asks for a uniform expected-return bound. The
+family in \cref{th:refine} suffices because each partition cell has a binary
+indicator. Stochastic experiments with overlapping outcome distributions
+require a different comparison.
+
+The optimization follows the uncertainty-set approach of Ben-Tal and
+Nemirovski \cite{bental} and its use in robust portfolio selection by
+Goldfarb and Iyengar \cite{goldfarb}. The distance formula uses a unit ball
+and the same norm for costs and uncertainty. Real portfolios can face
+asymmetric borrowing fees, trade-size limits and turnover costs depending
+on the current holdings. Changing these assumptions changes the optimization.
+
+\subsection{What a market application must establish}
+An empirical study must specify the benchmark, timestamp each input, and
+justify both the candidate means and the radius before evaluating subsequent
+returns. For example, it could compare the original history cells with
+cells split by a contemporaneous liquidity measure. An evaluation would
+record transaction costs, breaches of the proposed uncertainty model and
+how often the signal changes the chosen portfolio. An isolated realized
+loss does not establish that a bound on the conditional mean failed.
+
+Before acquisition fees, a signal supports positive uniform alpha exactly
+when the distance from zero to each cell's closed convex hull of candidate
+means exceeds costs and model error by a common positive margin. The categorical
+test identifies which distinctions a signal preserves. It gives no reason to
+assume that only categorical methods can discover a profitable strategy.
+\newpage
+\appendix
+\section{Formal verification and reproducibility}
+The accompanying module \code{MarketAlpha.lean} uses Lean~4.22.0
+\cite{lean} with mathlib v4.22.0 \cite{mathlib}. The predicate
+$\code{IsGreatest}\ L\ a$ packages both attainment ($a\in L$) and
+optimality ($b\leq a$ for every $b\in L$). All declarations below are in
+the \code{MarketAlpha} namespace.
+
+\begin{center}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+Result & Main Lean declarations\\
+\midrule
+Lemma~\ref{th:opp} and the history example &
+\code{opposite\_means}, \code{history\_obstruction}\\
+\cref{th:projection} and the threshold &
+\code{levels\_hull}, \code{robust\_value}, \code{positive\_iff}\\
+\cref{th:global} & \code{global\_iff\_local}, \code{global\_value}\\
+\cref{th:refine} & \code{sign\_test}, \code{refinement\_iff}\\
+\cref{th:diagram} & \code{guaranteeFunctor}, \code{diagram\_iff}\\
+\cref{th:menu} & \code{menu\_iff}\\
+\cref{th:errors} & \code{expanded\_levels}, \code{expanded\_value}\\
+\bottomrule
+\end{tabular*}
+\end{center}
+Lean checked all 33 theorem and lemma declarations. The accompanying
+\code{Audit.lean} reports only propositional extensionality, classical
+choice and quotient soundness among their dependencies on axioms. No
+proof uses a placeholder. The projection step invokes mathlib's Hilbert
+projection theorem and its variational characterization.
+
+Three declarations verify the two-state levels $0$, $9$ and $5$ in
+\cref{tab:bp}, using the effective charge $3+4$ for the third. The
+triangle illustration, the acquisition objective \eqref{eq:design} and the
+economic interpretations are paper derivations outside that audit. The
+code accepts mean vectors as inputs and does not estimate them.
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
+\bibitem{bailey} D.~H. Bailey, J.~M. Borwein, M. L\'opez de Prado and Q.~J. Zhu.
+The probability of backtest overfitting. \emph{Journal of Computational
+Finance}, 2017. \doi{10.21314/JCF.2016.322}.
+\bibitem{bental} A. Ben-Tal and A. Nemirovski.
+\href{https://www2.isye.gatech.edu/~nemirovs/MOR_RCO_1998.pdf}{Robust convex optimization}.
+\emph{Mathematics of Operations Research} \textbf{23}(4), 769--805, 1998.
+\bibitem{blackwell} D. Blackwell. Equivalent comparisons of experiments.
+\emph{Annals of Mathematical Statistics} \textbf{24}(2), 265--272, 1953.
+\doi{10.1214/aoms/1177729032}.
+\bibitem{boyd} S. Boyd and L. Vandenberghe.
+\href{https://web.stanford.edu/~boyd/cvxbook/}{\emph{Convex Optimization}}.
+Cambridge University Press, 2004.
+\bibitem{lean} L. de Moura and S. Ullrich. The Lean 4 theorem prover and
+programming language. In \emph{Automated Deduction, CADE 28}, 625--635,
+2021. \doi{10.1007/978-3-030-79876-5_37}.
+\bibitem{goldfarb} D. Goldfarb and G. Iyengar. Robust portfolio selection problems.
+\emph{Mathematics of Operations Research} \textbf{28}(1), 1--38, 2003.
+\doi{10.1287/moor.28.1.1.14260}.
+\bibitem{mathlib} The mathlib Community. The Lean mathematical library.
+In \emph{Certified Programs and Proofs, CPP 2020}. ACM, 2020.
+\doi{10.1145/3372885.3373824}.
+\bibitem{riehl} E. Riehl.
+\href{https://math.jhu.edu/~eriehl/context/}{\emph{Category Theory in Context}}.
+Dover Publications, 2016.
+\end{thebibliography}
+\endgroup
+\end{document}
